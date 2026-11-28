@@ -20,6 +20,8 @@ import type {
   TableRow,
   VacancyRow,
 } from "@/lib/types"
+import type { AutofillResult } from "@/lib/ai/autofill"
+import { AiAutofill } from "@/components/admin/ai-autofill"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -186,11 +188,50 @@ const LINK_KINDS: { value: LinkKind; label: string }[] = [
   { value: "other", label: "Other" },
 ]
 
-export function PostForm({ post }: { post?: Post }) {
+export function PostForm({
+  post,
+  aiConfigured = true,
+}: {
+  post?: Post
+  aiConfigured?: boolean
+}) {
   const router = useRouter()
   const [form, setForm] = React.useState<FormState>(() => initialState(post))
   const [saving, setSaving] = React.useState(false)
   const isEdit = Boolean(post)
+
+  const hasExistingData =
+    form.title.trim() !== "" ||
+    form.dates.some((row) => row.label || row.value) ||
+    form.fees.some((row) => row.category || row.amount) ||
+    form.vacancies.some((row) => row.postName || row.total)
+
+  function applyAutofill(result: AutofillResult) {
+    const { fields, counts } = result
+    setForm((prev) => ({
+      ...prev,
+      title: fields.title || prev.title,
+      slug: "",
+      organization: fields.organization || prev.organization,
+      state: fields.state || prev.state,
+      category: fields.category,
+      qualifications:
+        fields.qualifications.length > 0
+          ? fields.qualifications
+          : prev.qualifications,
+      postDate: fields.postDate || prev.postDate,
+      lastDate: fields.lastDate || prev.lastDate,
+      summary: fields.summary || prev.summary,
+      ageMin:
+        fields.ageMin != null ? String(fields.ageMin) : prev.ageMin,
+      ageMax:
+        fields.ageMax != null ? String(fields.ageMax) : prev.ageMax,
+      dates: counts.dates > 0 ? fields.dates : prev.dates,
+      fees: counts.fees > 0 ? fields.fees : prev.fees,
+      ageLimit: counts.ageLimit > 0 ? fields.ageLimit : prev.ageLimit,
+      vacancies: counts.vacancies > 0 ? fields.vacancies : prev.vacancies,
+    }))
+  }
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((prev) => ({ ...prev, [key]: value }))
@@ -295,6 +336,14 @@ export function PostForm({ post }: { post?: Post }) {
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
+      {!isEdit && (
+        <AiAutofill
+          configured={aiConfigured}
+          hasExistingData={hasExistingData}
+          onApply={applyAutofill}
+        />
+      )}
+
       <Section title="Basic Information" description="Core details shown on the post page.">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Post Title *" htmlFor="title" className="sm:col-span-2">
