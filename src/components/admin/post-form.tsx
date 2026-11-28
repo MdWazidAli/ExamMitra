@@ -51,6 +51,18 @@ function toDateInput(value?: string): string {
   return d.toISOString().slice(0, 10)
 }
 
+function todayInput(): string {
+  const d = new Date()
+  const offset = d.getTimezoneOffset() * 60000
+  return new Date(d.getTime() - offset).toISOString().slice(0, 10)
+}
+
+function resolvePostDate(value: string): string {
+  if (!value) return new Date().toISOString()
+  if (value === todayInput()) return new Date().toISOString()
+  return `${value}T00:00:00.000Z`
+}
+
 function initialState(post?: Post): FormState {
   if (post) {
     return {
@@ -81,7 +93,7 @@ function initialState(post?: Post): FormState {
     organization: "",
     state: "All India",
     qualifications: [],
-    postDate: new Date().toISOString().slice(0, 10),
+    postDate: todayInput(),
     lastDate: "",
     summary: "",
     ageMin: "",
@@ -244,9 +256,7 @@ export function PostForm({ post }: { post?: Post }) {
         organization: form.organization,
         state: form.state,
         qualifications: form.qualifications,
-        postDate: form.postDate
-          ? `${form.postDate}T00:00:00.000Z`
-          : new Date().toISOString(),
+        postDate: resolvePostDate(form.postDate),
         lastDate: form.lastDate ? `${form.lastDate}T23:59:59.000Z` : undefined,
         summary: form.summary,
         ageMin: form.ageMin ? Number(form.ageMin) : undefined,
