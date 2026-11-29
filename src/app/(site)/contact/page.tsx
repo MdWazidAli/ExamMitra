@@ -7,9 +7,12 @@ export const metadata: Metadata = {
     "Report a mistake or share feedback with the ExamMitra team by email or WhatsApp.",
 }
 
-const CONTACT_EMAIL = "your-email@example.com"
-const CONTACT_WHATSAPP_DISPLAY = "+91 00000 00000"
-const CONTACT_WHATSAPP_LINK = "https://wa.me/910000000000"
+const CONTACT_EMAIL = "abdullah856164@gmail.com"
+const CONTACT_WHATSAPP_DISPLAY = "+91 62043 97370"
+const CONTACT_WHATSAPP_MESSAGE = "Namaste, mujhe ExamMitra ke baare mein poochna hai"
+const CONTACT_WHATSAPP_LINK = `https://wa.me/916204397370?text=${encodeURIComponent(
+  CONTACT_WHATSAPP_MESSAGE
+)}`
 
 export default function ContactPage() {
   return (
