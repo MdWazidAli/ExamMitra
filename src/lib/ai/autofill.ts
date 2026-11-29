@@ -61,13 +61,24 @@ export class AutofillError extends Error {
   }
 }
 
-export function getAiConfig(): { apiKey: string; model: string } | null {
+const DEFAULT_MODEL = "gemini-3.5-flash"
+const FALLBACK_MODELS = [
+  "gemini-3.5-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-flash-latest",
+]
+
+export function getAiConfig(): {
+  apiKey: string
+  model: string
+  models: string[]
+} | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim()
   if (!apiKey) return null
-  return {
-    apiKey,
-    model: process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash",
-  }
+  const primary = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL
+  const models = [primary, ...FALLBACK_MODELS.filter((m) => m !== primary)]
+  return { apiKey, model: primary, models }
 }
 
 export function validateRawText(text: unknown): string {
@@ -485,19 +496,16 @@ type GeminiResponse = {
   error?: { message?: string; status?: string; code?: number }
 }
 
-export async function runAutofill(
-  text: string,
-  language: AutofillLanguage
-): Promise<AutofillResult> {
-  const config = getAiConfig()
-  if (!config) {
-    throw new AutofillError(
-      "not_configured",
-      "AI auto-fill is not set up yet. Add GEMINI_API_KEY to your .env file and restart the server.",
-      503
-    )
-  }
+type AttemptResult =
+  | { ok: true; result: AutofillResult }
+  | { ok: false; error: AutofillError; retryable: boolean }
 
+async function callModel(
+  apiKey: string,
+  model: string,
+  prompt: string,
+  text: string
+): Promise<AttemptResult> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 45000)
 
@@ -505,13 +513,13 @@ export async function runAutofill(
   try {
     response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        config.model
+        model
       )}:generateContent`,
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-goog-api-key": config.apiKey,
+          "x-goog-api-key": apiKey,
         },
         body: JSON.stringify({
           systemInstruction: {
@@ -521,12 +529,7 @@ export async function runAutofill(
               },
             ],
           },
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: buildPrompt(text, language) }],
-            },
-          ],
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: {
             temperature: 0.15,
             maxOutputTokens: 4096,
@@ -541,9 +544,25 @@ export async function runAutofill(
   } catch (error) {
     clearTimeout(timeout)
     if (error instanceof Error && error.name === "AbortError") {
-      throw new AutofillError("upstream", "The AI took too long to respond. Try a shorter snippet.", 504)
+      return {
+        ok: false,
+        retryable: true,
+        error: new AutofillError(
+          "upstream",
+          "The AI took too long to respond. Try a shorter snippet.",
+          504
+        ),
+      }
     }
-    throw new AutofillError("upstream", "Could not reach the AI service. Check your connection and try again.", 502)
+    return {
+      ok: false,
+      retryable: true,
+      error: new AutofillError(
+        "upstream",
+        "Could not reach the AI service. Check your connection and try again.",
+        502
+      ),
+    }
   }
   clearTimeout(timeout)
 
@@ -552,38 +571,81 @@ export async function runAutofill(
   if (!response.ok) {
     const message = payload?.error?.message ?? ""
     if (response.status === 429) {
-      throw new AutofillError("rate_limit", "AI rate limit reached. Wait a minute and try again.", 429)
+      return {
+        ok: false,
+        retryable: true,
+        error: new AutofillError(
+          "rate_limit",
+          "AI rate limit reached. Wait a minute and try again.",
+          429
+        ),
+      }
+    }
+    if (response.status === 404 || response.status === 503 || response.status === 500) {
+      return {
+        ok: false,
+        retryable: true,
+        error: new AutofillError(
+          "upstream",
+          message
+            ? `AI service busy: ${message.slice(0, 160)}`
+            : "The AI service is busy. Try again.",
+          503
+        ),
+      }
     }
     if (response.status === 400 || response.status === 403) {
-      throw new AutofillError(
-        "not_configured",
-        "The Gemini API key was rejected. Check GEMINI_API_KEY in your .env file.",
-        503
-      )
+      return {
+        ok: false,
+        retryable: false,
+        error: new AutofillError(
+          "not_configured",
+          "The Gemini API key was rejected. Check GEMINI_API_KEY in your .env file.",
+          503
+        ),
+      }
     }
-    throw new AutofillError(
-      "upstream",
-      message ? `AI service error: ${message.slice(0, 160)}` : "The AI service failed. Try again.",
-      502
-    )
+    return {
+      ok: false,
+      retryable: false,
+      error: new AutofillError(
+        "upstream",
+        message
+          ? `AI service error: ${message.slice(0, 160)}`
+          : "The AI service failed. Try again.",
+        502
+      ),
+    }
   }
 
   const candidate = payload?.candidates?.[0]
-  const rawText = candidate?.content?.parts?.map((part) => part.text ?? "").join("") ?? ""
+  const rawText =
+    candidate?.content?.parts
+      ?.filter((part) => !(part as { thought?: boolean }).thought)
+      .map((part) => part.text ?? "")
+      .join("") ?? ""
 
   if (!rawText.trim()) {
-    throw new AutofillError("bad_output", "The AI returned an empty response. Try again.", 502)
+    return {
+      ok: false,
+      retryable: true,
+      error: new AutofillError(
+        "bad_output",
+        "The AI returned an empty response. Try again.",
+        502
+      ),
+    }
   }
 
   let parsedJson: unknown
   try {
     parsedJson = JSON.parse(rawText)
   } catch {
-    const start = rawText.indexOf("{")
-    const end = rawText.lastIndexOf("}")
-    if (start >= 0 && end > start) {
+    const startBrace = rawText.indexOf("{")
+    const endBrace = rawText.lastIndexOf("}")
+    if (startBrace >= 0 && endBrace > startBrace) {
       try {
-        parsedJson = JSON.parse(rawText.slice(start, end + 1))
+        parsedJson = JSON.parse(rawText.slice(startBrace, endBrace + 1))
       } catch {
         parsedJson = null
       }
@@ -592,19 +654,57 @@ export async function runAutofill(
 
   const parsed = rawSchema.safeParse(parsedJson)
   if (!parsed.success) {
-    throw new AutofillError("bad_output", "The AI response was not in the expected format. Try again.", 502)
+    return {
+      ok: false,
+      retryable: false,
+      error: new AutofillError(
+        "bad_output",
+        "The AI response was not in the expected format. Try again.",
+        502
+      ),
+    }
   }
 
   const result = normalize(parsed.data, text)
-  result.model = config.model
+  result.model = model
+  return { ok: true, result }
+}
 
-  if (!result.fields.title) {
+export async function runAutofill(
+  text: string,
+  language: AutofillLanguage
+): Promise<AutofillResult> {
+  const config = getAiConfig()
+  if (!config) {
     throw new AutofillError(
-      "empty",
-      "No job details found. Make sure you pasted a notification with dates, fees or vacancies.",
-      422
+      "not_configured",
+      "AI auto-fill is not set up yet. Add GEMINI_API_KEY to your .env file and restart the server.",
+      503
     )
   }
 
-  return result
+  const prompt = buildPrompt(text, language)
+  let lastError: AutofillError | null = null
+
+  for (const model of config.models) {
+    const attempt = await callModel(config.apiKey, model, prompt, text)
+    if (attempt.ok) {
+      if (!attempt.result.fields.title) {
+        throw new AutofillError(
+          "empty",
+          "No job details found. Make sure you pasted a notification with dates, fees or vacancies.",
+          422
+        )
+      }
+      return attempt.result
+    }
+
+    lastError = attempt.error
+    if (!attempt.retryable) break
+  }
+
+  throw (
+    lastError ??
+    new AutofillError("upstream", "The AI service is unavailable. Try again.", 502)
+  )
 }
