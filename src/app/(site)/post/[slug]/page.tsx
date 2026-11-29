@@ -19,10 +19,14 @@ import { cn } from "@/lib/utils"
 import { CATEGORY_MAP } from "@/lib/categories"
 import { daysLeft, formatDate, isClosingSoon, isNew } from "@/lib/dates"
 import { getPostBySlug, getPostsByCategory } from "@/lib/store"
+import { getActiveAffiliateLinks, getSiteSettings } from "@/lib/settings"
 import type { LinkKind } from "@/lib/types"
 import { PostCard, ClosingSoonBadge, NewBadge } from "@/components/post-card"
 import { SaveButton, ShareButtons } from "@/components/post-actions"
 import { CategoryIcon } from "@/components/category-icon"
+import { AdSlot } from "@/components/ad-slot"
+import { AffiliateBox } from "@/components/affiliate-box"
+import { CommunityButtons } from "@/components/community-buttons"
 
 export const dynamic = "force-dynamic"
 
@@ -106,6 +110,11 @@ export default async function PostPage({ params }: Props) {
     .filter((p) => p.id !== post.id)
     .slice(0, 3)
 
+  const [settings, affiliateLinks] = await Promise.all([
+    getSiteSettings(),
+    getActiveAffiliateLinks(),
+  ])
+
   const left = daysLeft(post.lastDate)
   const newPost = isNew(post.postDate)
   const closing = isClosingSoon(post.lastDate)
@@ -180,6 +189,11 @@ export default async function PostPage({ params }: Props) {
               {post.summary}
             </p>
           )}
+
+          <CommunityButtons
+            whatsappUrl={settings.whatsappUrl}
+            telegramUrl={settings.telegramUrl}
+          />
 
           <div className="mt-4 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
             <SaveButton id={post.id} />
@@ -273,9 +287,19 @@ export default async function PostPage({ params }: Props) {
               </div>
             )}
           </DataCard>
+
+          <AffiliateBox links={affiliateLinks} />
         </div>
 
         <aside className="order-1 space-y-4 lg:order-2 lg:sticky lg:top-20 lg:self-start">
+          {settings.adsEnabled && (
+            <AdSlot
+              variant="rectangle"
+              client={settings.adsenseClient}
+              slotId={settings.adsenseSlot}
+            />
+          )}
+
           <section className="overflow-hidden rounded-2xl border-2 border-brand/20 bg-card shadow-sm">
             <div className="bg-brand-surface px-4 py-3">
               <h2 className="text-sm font-bold text-white">Important Links</h2>

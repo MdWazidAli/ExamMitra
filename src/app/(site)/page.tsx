@@ -3,16 +3,22 @@ import { ArrowRight, CheckCircle2, ShieldCheck, Zap } from "lucide-react"
 
 import { CATEGORIES } from "@/lib/categories"
 import { getAllPosts, getSearchIndex } from "@/lib/store"
+import { getSiteSettings } from "@/lib/settings"
 import { HeroSearch } from "@/components/hero-search"
 import { EligibilityFinder } from "@/components/eligibility-finder"
 import { CategoryIcon } from "@/components/category-icon"
 import { PostCard } from "@/components/post-card"
+import { AdSlot } from "@/components/ad-slot"
 import { cn } from "@/lib/utils"
 
 export const dynamic = "force-dynamic"
 
 export default async function HomePage() {
-  const [posts, index] = await Promise.all([getAllPosts(), getSearchIndex()])
+  const [posts, index, settings] = await Promise.all([
+    getAllPosts(),
+    getSearchIndex(),
+    getSiteSettings(),
+  ])
 
   const byCategory = CATEGORIES.map((category) => ({
     category,
@@ -48,6 +54,16 @@ export default async function HomePage() {
           <div className="mx-auto mt-7 max-w-3xl rounded-3xl bg-card p-3 text-foreground shadow-2xl shadow-black/20 sm:p-4">
             <HeroSearch items={index} />
           </div>
+
+          {settings.adsEnabled && (
+            <div className="mx-auto mt-5 w-full max-w-[728px] rounded-xl bg-card p-2 shadow-lg shadow-black/10">
+              <AdSlot
+                variant="leaderboard"
+                client={settings.adsenseClient}
+                slotId={settings.adsenseSlot}
+              />
+            </div>
+          )}
 
           <div className="mx-auto mt-6 flex max-w-3xl flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-white/80 sm:text-sm">
             <span className="inline-flex items-center gap-1.5">

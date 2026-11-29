@@ -1,4 +1,5 @@
 import {
+  boolean,
   index,
   integer,
   pgTable,
@@ -110,6 +111,32 @@ export const postLinks = pgTable(
   (table) => [index("post_links_post_id_idx").on(table.postId)]
 )
 
+export const siteSettings = pgTable("site_settings", {
+  id: text("id").primaryKey(),
+  whatsappUrl: text("whatsapp_url").notNull().default(""),
+  telegramUrl: text("telegram_url").notNull().default(""),
+  adsenseClient: text("adsense_client").notNull().default(""),
+  adsenseSlot: text("adsense_slot").notNull().default(""),
+  adsEnabled: boolean("ads_enabled").notNull().default(true),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+})
+
+export const affiliateLinks = pgTable(
+  "affiliate_links",
+  {
+    id: text("id").primaryKey(),
+    title: text("title").notNull(),
+    url: text("url").notNull(),
+    description: text("description").notNull().default(""),
+    badge: text("badge").notNull().default(""),
+    active: boolean("active").notNull().default(true),
+    position: integer("position").notNull().default(0),
+  },
+  (table) => [index("affiliate_links_position_idx").on(table.position)]
+)
+
 export const postsRelations = relations(posts, ({ many }) => ({
   dates: many(postDates),
   fees: many(postFees),
@@ -159,6 +186,8 @@ export type PostDateRow = typeof postDates.$inferSelect
 export type NewPostDateRow = typeof postDates.$inferInsert
 export type PostFeeRow = typeof postFees.$inferSelect
 export type PostLinkRow = typeof postLinks.$inferSelect
+export type SiteSettingsRow = typeof siteSettings.$inferSelect
+export type AffiliateLinkRow = typeof affiliateLinks.$inferSelect
 
 export const insertPostSchema = createInsertSchema(posts)
 export const updatePostSchema = createUpdateSchema(posts)

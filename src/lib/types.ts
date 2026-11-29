@@ -63,6 +63,28 @@ export type PostInput = Omit<Post, "id" | "createdAt" | "updatedAt"> & {
   id?: string
 }
 
+export type SiteSettings = {
+  whatsappUrl: string
+  telegramUrl: string
+  adsenseClient: string
+  adsenseSlot: string
+  adsEnabled: boolean
+}
+
+export type AffiliateLink = {
+  id: string
+  title: string
+  url: string
+  description: string
+  badge: string
+  active: boolean
+  position: number
+}
+
+export type AffiliateLinkInput = Omit<AffiliateLink, "position"> & {
+  position?: number
+}
+
 export type SearchItem = {
   id: string
   slug: string

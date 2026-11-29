@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ExternalLink, ShieldCheck } from "lucide-react"
+import { ExternalLink, LayoutList, Settings, ShieldCheck } from "lucide-react"
 
 import { Logo } from "@/components/logo"
 import { AdminLogout } from "@/components/admin/admin-logout"
@@ -19,6 +19,18 @@ export function AdminHeader({
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Logo compact />
         <div className="flex items-center gap-1.5">
+          <Button asChild variant="ghost" size="sm" className="px-2 sm:px-3">
+            <Link href="/admin" aria-label="Manage posts">
+              <LayoutList className="size-4" />
+              <span className="hidden sm:inline">Posts</span>
+            </Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm" className="px-2 sm:px-3">
+            <Link href="/admin/settings" aria-label="Settings">
+              <Settings className="size-4" />
+              <span className="hidden sm:inline">Settings</span>
+            </Link>
+          </Button>
           <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
             <Link href="/" target="_blank">
               <ExternalLink className="size-4" />

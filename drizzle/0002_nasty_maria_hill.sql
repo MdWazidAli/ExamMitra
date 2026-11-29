@@ -1,0 +1,1 @@
+ALTER TABLE "site_settings" ADD COLUMN "adsense_slot" text DEFAULT '' NOT NULL;
