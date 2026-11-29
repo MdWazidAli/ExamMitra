@@ -46,8 +46,8 @@ export default async function HomePage() {
               <span className="text-brand-orange"> simplified.</span>
             </h1>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">
-              Government jobs, admit cards, results, answer keys and syllabus —
-              all in one clean place. No ads, no confusion. Students ka dost.
+              Government jobs, admit cards, results, answer keys and syllabus,
+              all in one clean place. Students ka dost.
             </p>
           </div>
 
@@ -72,7 +72,7 @@ export default async function HomePage() {
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="size-4 text-emerald-400" />
-              Verified official links
+              Official links included
             </span>
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="size-4 text-sky-300" />
