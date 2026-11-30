@@ -678,7 +678,7 @@ export async function runAutofill(
   if (!config) {
     throw new AutofillError(
       "not_configured",
-      "AI auto-fill is not set up yet. Add GEMINI_API_KEY to your .env file and restart the server.",
+      "AI auto-fill is not set up yet. Add GEMINI_API_KEY (and GEMINI_MODEL) to your environment variables — on Vercel, Project → Settings → Environment Variables — then redeploy.",
       503
     )
   }

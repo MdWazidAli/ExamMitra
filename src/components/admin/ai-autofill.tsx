@@ -30,6 +30,7 @@ export function AiAutofill({ configured, hasExistingData, onApply }: Props) {
   const [language, setLanguage] = React.useState<AutofillLanguage>("hinglish")
   const [loading, setLoading] = React.useState(false)
   const [error, setError] = React.useState("")
+  const [errorCode, setErrorCode] = React.useState("")
   const [result, setResult] = React.useState<AutofillResult | null>(null)
   const resultRef = React.useRef<HTMLDivElement>(null)
 
@@ -38,6 +39,7 @@ export function AiAutofill({ configured, hasExistingData, onApply }: Props) {
 
   async function run() {
     setError("")
+    setErrorCode("")
     setResult(null)
     setLoading(true)
     try {
@@ -47,10 +49,19 @@ export function AiAutofill({ configured, hasExistingData, onApply }: Props) {
         body: JSON.stringify({ text, language }),
       })
 
-      const data = await res.json().catch(() => ({}))
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string
+        code?: string
+        message?: string
+      }
 
       if (!res.ok) {
-        setError(data.error ?? "Could not read the notification. Try again.")
+        setError(
+          data.error ??
+            data.message ??
+            `Could not read the notification (HTTP ${res.status}). Try again.`
+        )
+        setErrorCode(data.code ?? `http_${res.status}`)
         return
       }
 
@@ -63,6 +74,7 @@ export function AiAutofill({ configured, hasExistingData, onApply }: Props) {
       })
     } catch {
       setError("Network error. Check your connection and try again.")
+      setErrorCode("network")
     } finally {
       setLoading(false)
     }
@@ -116,14 +128,25 @@ export function AiAutofill({ configured, hasExistingData, onApply }: Props) {
         {!configured && (
           <div className="mb-3 flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            <p>
-              AI auto-fill needs a Gemini API key. Add{" "}
-              <code className="rounded bg-amber-500/15 px-1 py-0.5 font-mono text-[11px]">
-                GEMINI_API_KEY
-              </code>{" "}
-              to your <code className="font-mono text-[11px]">.env</code> and
-              restart the server. Everything else works without it.
-            </p>
+            <div className="mt-1 space-y-1">
+              <p>
+                AI auto-fill needs a Gemini API key. Add{" "}
+                <code className="rounded bg-amber-500/15 px-1 py-0.5 font-mono text-[11px]">
+                  GEMINI_API_KEY
+                </code>{" "}
+                and{" "}
+                <code className="rounded bg-amber-500/15 px-1 py-0.5 font-mono text-[11px]">
+                  GEMINI_MODEL
+                </code>{" "}
+                to your environment variables, then restart or redeploy.
+              </p>
+              <p className="text-[11px] text-amber-800/80 dark:text-amber-300/70">
+                On Vercel: Project → Settings → Environment Variables → add both
+                for Production (and Preview) → Redeploy. Locally, add them to{" "}
+                <code className="font-mono text-[11px]">.env</code>. Everything
+                else works without them.
+              </p>
+            </div>
           </div>
         )}
 
@@ -135,7 +158,10 @@ export function AiAutofill({ configured, hasExistingData, onApply }: Props) {
           value={text}
           onChange={(e) => {
             setText(e.target.value)
-            if (error) setError("")
+            if (error) {
+              setError("")
+              setErrorCode("")
+            }
           }}
           placeholder={`Paste the notification here, for example:\n\nSSC CGL 2026\nApplication Begin: 20/11/2026\nLast Date: 02/12/2026\nFee: General ₹100, SC/ST ₹0\nAge: 18-32 years\nPosts: Assistant Section Officer - 3682 - Graduate ...`}
           rows={6}
@@ -196,6 +222,7 @@ export function AiAutofill({ configured, hasExistingData, onApply }: Props) {
                 onClick={() => {
                   setText("")
                   setError("")
+                  setErrorCode("")
                   setResult(null)
                 }}
                 className="text-muted-foreground"
@@ -226,9 +253,20 @@ export function AiAutofill({ configured, hasExistingData, onApply }: Props) {
 
         <div aria-live="polite">
           {error && (
-            <div className="mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+            <div
+              role="alert"
+              className="mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
+            >
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              <p>{error}</p>
+              <div className="min-w-0">
+                <p className="font-semibold">Auto-fill failed</p>
+                <p className="mt-0.5 leading-relaxed break-words">{error}</p>
+                {errorCode && (
+                  <p className="mt-1 font-mono text-[10px] text-red-600/80 dark:text-red-400/80">
+                    Error code: {errorCode}
+                  </p>
+                )}
+              </div>
             </div>
           )}
 
