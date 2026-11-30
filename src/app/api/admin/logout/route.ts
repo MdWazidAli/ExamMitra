@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server"
-import { ADMIN_COOKIE } from "@/lib/auth"
+import { ADMIN_COOKIE, adminCookieOptions } from "@/lib/auth"
 
-export async function POST() {
+export const runtime = "nodejs"
+
+export async function POST(request: Request) {
   const response = NextResponse.json({ ok: true })
-  response.cookies.set(ADMIN_COOKIE, "", {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 0,
-    secure: process.env.NODE_ENV === "production",
-  })
+  const options = adminCookieOptions(request)
+  response.cookies.set(ADMIN_COOKIE, "", { ...options, maxAge: 0 })
   return response
 }

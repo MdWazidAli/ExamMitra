@@ -20,7 +20,7 @@ export function AdminHeader({
         <Logo compact />
         <div className="flex items-center gap-1.5">
           <Button asChild variant="ghost" size="sm" className="px-2 sm:px-3">
-            <Link href="/admin" aria-label="Manage posts">
+            <Link href="/admin/posts" aria-label="Manage posts">
               <LayoutList className="size-4" />
               <span className="hidden sm:inline">Posts</span>
             </Link>

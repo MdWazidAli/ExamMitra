@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
 import { LockKeyhole, ShieldCheck } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -10,30 +9,32 @@ import { Label } from "@/components/ui/label"
 import { Logo } from "@/components/logo"
 
 export function AdminLogin() {
-  const router = useRouter()
   const [password, setPassword] = React.useState("")
   const [error, setError] = React.useState("")
   const [loading, setLoading] = React.useState(false)
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (loading) return
     setError("")
     setLoading(true)
     try {
       const res = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ password }),
       })
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
-        setError(data.error ?? "Login failed")
+        setError(data.error ?? "Incorrect password. Please check and try again.")
         return
       }
-      router.refresh()
+      // Full navigation so the freshly set session cookie is always sent
+      // with the next request, even inside a cross-site preview iframe.
+      window.location.assign("/admin/posts")
     } catch {
       setError("Something went wrong. Please try again.")
-    } finally {
       setLoading(false)
     }
   }
@@ -82,7 +83,11 @@ export function AdminLogin() {
           </div>
 
           {error && (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">
+            <p
+              role="alert"
+              aria-live="assertive"
+              className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-500/40 dark:bg-red-950/50 dark:text-red-300"
+            >
               {error}
             </p>
           )}
@@ -95,10 +100,6 @@ export function AdminLogin() {
             {loading ? "Checking…" : "Enter Admin Panel"}
           </Button>
         </form>
-
-        <p className="mt-4 rounded-lg border border-dashed px-3 py-2 text-center text-[11px] text-muted-foreground">
-          Demo password: <span className="font-semibold">examitra123</span>
-        </p>
       </div>
     </div>
   )
