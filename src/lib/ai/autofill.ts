@@ -42,7 +42,7 @@ export type AutofillResult = {
   model: string
 }
 
-const MAX_TEXT = 20000
+const MAX_TEXT = 200000
 const MIN_TEXT = 30
 
 export class AutofillError extends Error {

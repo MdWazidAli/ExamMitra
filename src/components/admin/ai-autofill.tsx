@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 
-const MAX_TEXT = 20000
+const MAX_TEXT = 200000
 
 type Props = {
   configured: boolean
@@ -139,6 +139,7 @@ export function AiAutofill({ configured, hasExistingData, onApply }: Props) {
           }}
           placeholder={`Paste the notification here, for example:\n\nSSC CGL 2026\nApplication Begin: 20/11/2026\nLast Date: 02/12/2026\nFee: General ₹100, SC/ST ₹0\nAge: 18-32 years\nPosts: Assistant Section Officer - 3682 - Graduate ...`}
           rows={6}
+          maxLength={MAX_TEXT}
           disabled={loading}
           className="mt-1.5 resize-y font-mono text-xs leading-relaxed"
           aria-describedby="ai-source-help"

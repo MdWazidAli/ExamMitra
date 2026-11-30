@@ -3,6 +3,11 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactCompiler: true,
   cacheComponents:false,
+  experimental: {
+    // Large pasted notification text (up to ~200k chars) must pass through the
+    // proxy body buffer for the AI auto-fill API route.
+    proxyClientMaxBodySize: "2mb",
+  },
   images: {
     unoptimized: process.env.NODE_ENV === 'development',
     remotePatterns: [
