@@ -335,7 +335,7 @@ export function PostForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <div className="space-y-4">
       {!isEdit && (
         <AiAutofill
           configured={aiConfigured}
@@ -344,6 +344,7 @@ export function PostForm({
         />
       )}
 
+      <form onSubmit={onSubmit} className="space-y-4">
       <Section title="Basic Information" description="Core details shown on the post page.">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Post Title *" htmlFor="title" className="sm:col-span-2">
@@ -679,6 +680,7 @@ export function PostForm({
           {isEdit ? "Update Post" : "Create Post"}
         </Button>
       </div>
-    </form>
+      </form>
+    </div>
   )
 }

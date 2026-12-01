@@ -80,8 +80,7 @@ export function AiAutofill({ configured, hasExistingData, onApply }: Props) {
     }
   }
 
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault()
+  function handleAutofill() {
     if (loading || tooShort || tooLong) return
     if (hasExistingData) {
       const ok = window.confirm(
@@ -124,7 +123,7 @@ export function AiAutofill({ configured, hasExistingData, onApply }: Props) {
         </div>
       </div>
 
-      <form onSubmit={onSubmit} className="px-4 py-4 sm:px-5">
+      <div className="px-4 py-4 sm:px-5">
         {!configured && (
           <div className="mb-3 flex items-start gap-2 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
@@ -232,7 +231,8 @@ export function AiAutofill({ configured, hasExistingData, onApply }: Props) {
               </Button>
             )}
             <Button
-              type="submit"
+              type="button"
+              onClick={handleAutofill}
               disabled={loading || tooShort || tooLong || !configured}
               className="w-full bg-brand-orange text-white hover:bg-brand-orange/90 sm:w-auto"
             >
@@ -307,7 +307,7 @@ export function AiAutofill({ configured, hasExistingData, onApply }: Props) {
             </div>
           )}
         </div>
-      </form>
+      </div>
     </section>
   )
 }
