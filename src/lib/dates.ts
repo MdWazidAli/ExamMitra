@@ -45,6 +45,18 @@ export function formatDateTime(value?: string): string {
   })
 }
 
+export function timeAgo(value: string, now = Date.now()): string {
+  const d = new Date(value).getTime()
+  if (Number.isNaN(d)) return ""
+  const mins = Math.floor((now - d) / 60000)
+  if (mins < 1) return "just now"
+  if (mins < 60) return `${mins} min${mins === 1 ? "" : "s"} ago`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`
+  const days = Math.floor(hours / 24)
+  return `${days} day${days === 1 ? "" : "s"} ago`
+}
+
 export function relativeTime(value: string): string {
   const d = new Date(value).getTime()
   if (Number.isNaN(d)) return ""

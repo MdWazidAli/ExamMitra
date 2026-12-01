@@ -21,6 +21,7 @@ import { useSavedJobs } from "@/hooks/use-saved-jobs"
 
 const NAV_ITEMS = [
   { href: "/", label: "Home" },
+  { href: "/news", label: "Trending News" },
   { href: "/latest-jobs", label: "Latest Jobs" },
   { href: "/admit-card", label: "Admit Card" },
   { href: "/result", label: "Result" },

@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { Suspense } from "react"
 import { ArrowRight, CheckCircle2, ShieldCheck, Zap } from "lucide-react"
 
 import { CATEGORIES } from "@/lib/categories"
@@ -9,6 +10,8 @@ import { EligibilityFinder } from "@/components/eligibility-finder"
 import { CategoryIcon } from "@/components/category-icon"
 import { PostCard } from "@/components/post-card"
 import { AdSlot } from "@/components/ad-slot"
+import { TrendingNews } from "@/components/trending-news"
+import { NewsGridSkeleton } from "@/components/news-card"
 import { cn } from "@/lib/utils"
 
 export const dynamic = "force-dynamic"
@@ -146,6 +149,12 @@ export default async function HomePage() {
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="container-page pb-10">
+        <Suspense fallback={<NewsGridSkeleton count={8} />}>
+          <TrendingNews limit={8} />
+        </Suspense>
       </section>
 
       <section className="container-page pb-12">
