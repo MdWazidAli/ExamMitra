@@ -175,6 +175,51 @@ export async function getSearchIndex(): Promise<SearchItem[]> {
   }))
 }
 
+const LINK_KINDS = new Set([
+  "apply",
+  "notification",
+  "admit-card",
+  "result",
+  "answer-key",
+  "official",
+  "other",
+])
+
+export function normalizeLinkUrl(value: unknown): string {
+  const raw = clean(value)
+  if (!raw) return ""
+  if (/^https?:\/\//i.test(raw)) return raw
+  if (/^[a-z][a-z0-9+.-]*:/i.test(raw)) return raw
+  return `https://${raw.replace(/^\/+/, "")}`
+}
+
+function labelFromUrl(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "")
+  } catch {
+    return url
+  }
+}
+
+function normalizeLinks(input: PostInput["links"]): PostLink[] {
+  return (Array.isArray(input) ? input : [])
+    .map((row) => {
+      const url = normalizeLinkUrl(row?.url)
+      const label = clean(row?.label)
+      const kind = clean(row?.kind)
+      return {
+        url,
+        label,
+        kind: (LINK_KINDS.has(kind) ? kind : "official") as PostLink["kind"],
+      }
+    })
+    .filter((row) => row.url)
+    .map((row) => ({
+      ...row,
+      label: row.label || labelFromUrl(row.url),
+    }))
+}
+
 function normalizeInput(
   input: PostInput,
   existing?: PostRow
@@ -216,7 +261,7 @@ function normalizeInput(
       vacancies: (input.vacancies ?? []).filter(
         (r) => clean(r?.postName) || clean(r?.total) || clean(r?.qualification)
       ),
-      links: (input.links ?? []).filter((r) => clean(r?.label) || clean(r?.url)),
+      links: normalizeLinks(input.links),
     },
   }
 }

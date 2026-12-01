@@ -42,6 +42,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
+function safeHref(url: string): string {
+  const value = url.trim()
+  if (!value) return "#"
+  if (/^https?:\/\//i.test(value)) return value
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return value
+  return `https://${value.replace(/^\/+/, "")}`
+}
+
 function linkMeta(kind: LinkKind): { className: string; icon: React.ReactNode } {
   switch (kind) {
     case "apply":
@@ -318,7 +326,7 @@ export default async function PostPage({ params }: Props) {
                   return (
                     <a
                       key={i}
-                      href={link.url}
+                      href={safeHref(link.url)}
                       target="_blank"
                       rel="noopener noreferrer nofollow"
                       className={cn(

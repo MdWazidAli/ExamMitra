@@ -43,7 +43,39 @@ type FormState = {
   fees: FeeRow[]
   ageLimit: TableRow[]
   vacancies: VacancyRow[]
-  links: PostLink[]
+  links: LinkRow[]
+}
+
+type LinkRow = PostLink & { key: string }
+
+function newRowKey(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID()
+  }
+  return `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+function withKeys(links: PostLink[]): LinkRow[] {
+  return links.map((link) => ({ ...link, key: newRowKey() }))
+}
+
+export function normalizeLinkUrl(raw: string): string {
+  const value = raw.trim()
+  if (!value) return ""
+  if (/^https?:\/\//i.test(value)) return value
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return value
+  return `https://${value.replace(/^\/+/, "")}`
+}
+
+export function isValidLinkUrl(raw: string): boolean {
+  const value = normalizeLinkUrl(raw)
+  if (!value) return true
+  try {
+    const url = new URL(value)
+    return url.protocol === "http:" || url.protocol === "https:"
+  } catch {
+    return false
+  }
 }
 
 function toDateInput(value?: string): string {
@@ -85,7 +117,11 @@ function initialState(post?: Post): FormState {
       vacancies: post.vacancies.length
         ? post.vacancies
         : [{ postName: "", total: "", qualification: "" }],
-      links: post.links.length ? post.links : [{ label: "", url: "", kind: "official" }],
+      links: withKeys(
+        post.links.length
+          ? post.links
+          : [{ label: "", url: "", kind: "official" }]
+      ),
     }
   }
   return {
@@ -104,10 +140,10 @@ function initialState(post?: Post): FormState {
     fees: [{ category: "General / OBC", amount: "" }],
     ageLimit: [{ label: "Age Limit", value: "" }],
     vacancies: [{ postName: "", total: "", qualification: "" }],
-    links: [
+    links: withKeys([
       { label: "Apply Online", url: "", kind: "apply" },
       { label: "Official Website", url: "", kind: "official" },
-    ],
+    ]),
   }
 }
 
@@ -261,12 +297,20 @@ export function PostForm({
 
   function addRow(key: "dates" | "fees" | "ageLimit" | "vacancies" | "links") {
     setForm((prev) => {
+      if (key === "links") {
+        return {
+          ...prev,
+          links: [
+            ...prev.links,
+            { label: "", url: "", kind: "official", key: newRowKey() },
+          ],
+        }
+      }
       const blanks = {
         dates: { label: "", value: "" },
         fees: { category: "", amount: "" },
         ageLimit: { label: "", value: "" },
         vacancies: { postName: "", total: "", qualification: "" },
-        links: { label: "", url: "", kind: "official" },
       }
       return { ...prev, [key]: [...prev[key], blanks[key]] }
     })
@@ -288,6 +332,17 @@ export function PostForm({
       toast.error("Title is required")
       return
     }
+
+    const badLink = form.links.find(
+      (link) => link.url.trim() !== "" && !isValidLinkUrl(link.url)
+    )
+    if (badLink) {
+      toast.error(
+        `"${badLink.url.trim()}" is not a valid link. Use a full https:// URL.`
+      )
+      return
+    }
+
     setSaving(true)
     try {
       const payload = {
@@ -306,7 +361,13 @@ export function PostForm({
         fees: form.fees,
         ageLimit: form.ageLimit,
         vacancies: form.vacancies,
-        links: form.links,
+        links: form.links
+          .filter((link) => link.url.trim() !== "")
+          .map(({ label, url, kind }) => ({
+            label: label.trim(),
+            url: normalizeLinkUrl(url),
+            kind,
+          })),
       }
 
       const res = await fetch(
@@ -623,28 +684,54 @@ export function PostForm({
         }
       >
         <div className="space-y-2">
-          {form.links.map((row, i) => (
-            <div key={i} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          {form.links.map((row, i) => {
+            const invalid = row.url.trim() !== "" && !isValidLinkUrl(row.url)
+            return (
+            <div key={row.key} className="flex flex-col gap-2 sm:flex-row sm:items-start">
               <Input
                 value={row.label}
                 onChange={(e) =>
-                  updateRow<PostLink>("links", i, { label: e.target.value })
+                  updateRow<LinkRow>("links", i, { label: e.target.value })
                 }
                 placeholder="Button label"
                 className={cn(inputClass, "sm:max-w-48")}
               />
-              <Input
-                value={row.url}
-                onChange={(e) => updateRow<PostLink>("links", i, { url: e.target.value })}
-                placeholder="https://…"
-                className={inputClass}
-              />
+              <div className="flex-1">
+                <Input
+                  type="url"
+                  inputMode="url"
+                  autoComplete="url"
+                  spellCheck={false}
+                  value={row.url}
+                  onChange={(e) =>
+                    updateRow<LinkRow>("links", i, { url: e.target.value })
+                  }
+                  onBlur={(e) =>
+                    updateRow<LinkRow>("links", i, {
+                      url: normalizeLinkUrl(e.target.value),
+                    })
+                  }
+                  placeholder="https://…"
+                  aria-invalid={invalid}
+                  aria-label={`Link URL ${i + 1}`}
+                  className={cn(
+                    inputClass,
+                    invalid && "border-red-400 focus:border-red-400 focus:ring-red-400/20"
+                  )}
+                />
+                {invalid && (
+                  <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">
+                    Enter a full link, e.g. https://example.com/page
+                  </p>
+                )}
+              </div>
               <select
                 value={row.kind}
                 onChange={(e) =>
-                  updateRow<PostLink>("links", i, { kind: e.target.value as LinkKind })
+                  updateRow<LinkRow>("links", i, { kind: e.target.value as LinkKind })
                 }
                 className={cn(selectClass, "sm:max-w-44")}
+                aria-label={`Link type ${i + 1}`}
               >
                 {LINK_KINDS.map((k) => (
                   <option key={k.value} value={k.value}>
@@ -654,7 +741,8 @@ export function PostForm({
               </select>
               <RowRemove onClick={() => removeRow("links", i)} />
             </div>
-          ))}
+            )
+          })}
         </div>
       </Section>
 
