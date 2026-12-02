@@ -10,6 +10,7 @@ type Hinglish = { title: string; summary: string }
 const cache = new Map<string, { at: number; value: Hinglish }>()
 
 let aiCooldownUntil = 0
+let lastAiRun = 0
 
 const COOLDOWN_QUOTA_MS = 30 * 60 * 1000
 const COOLDOWN_ERROR_MS = 5 * 60 * 1000
