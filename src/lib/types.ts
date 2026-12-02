@@ -6,6 +6,8 @@ export type CategoryKey =
   | "syllabus"
   | "admission"
 
+export type PostLang = "hi" | "en"
+
 export type LinkKind =
   | "apply"
   | "notification"
@@ -57,6 +59,7 @@ export type Post = {
   ageMax?: number
   externalUrl?: string
   source?: string
+  lang?: PostLang
   createdAt: string
   updatedAt: string
 }
@@ -104,4 +107,5 @@ export type SearchItem = {
   ageMax?: number
   externalUrl?: string
   source?: string
+  lang?: PostLang
 }

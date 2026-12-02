@@ -1,5 +1,6 @@
 import { cache } from "react"
 
+import { detectLang } from "./language"
 import type { CategoryKey, Post } from "./types"
 
 const REVALIDATE_SECONDS = 1200
@@ -70,84 +71,6 @@ const NAMED_ENTITIES: Record<string, string> = {
   rdquo: "”",
   hellip: "…",
   bull: "•",
-}
-
-const DEVANAGARI = /[\u0900-\u097F]/
-
-const CONS: Record<string, string> = {
-  क: "k", ख: "kh", ग: "g", घ: "gh", ङ: "n",
-  च: "ch", छ: "chh", ज: "j", झ: "jh", ञ: "n",
-  ट: "t", ठ: "th", ड: "d", ढ: "dh", ण: "n",
-  त: "t", थ: "th", द: "d", ध: "dh", न: "n",
-  प: "p", फ: "ph", ब: "b", भ: "bh", म: "m",
-  य: "y", र: "r", ल: "l", व: "v", श: "sh", ष: "sh", स: "s", ह: "h",
-  क़: "q", ख़: "kh", ग़: "g", ज़: "z", ड़: "r", ढ़: "rh", फ़: "f", य़: "y",
-}
-
-const VOWEL: Record<string, string> = {
-  अ: "a", आ: "aa", इ: "i", ई: "ee", उ: "u", ऊ: "oo",
-  ऋ: "ri", ए: "e", ऐ: "ai", ओ: "o", औ: "au", ऑ: "o",
-}
-
-const MATRA: Record<string, string> = {
-  "ा": "aa", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo", "ृ": "ri",
-  "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ॉ": "o", "ॅ": "e", "ॆ": "e",
-}
-
-const DIGITS: Record<string, string> = {
-  "०": "0", "१": "1", "२": "2", "३": "3", "४": "4",
-  "५": "5", "६": "6", "७": "7", "८": "8", "९": "9",
-}
-
-const VIRAMA = "\u094D"
-
-function transliterate(input: string): string {
-  const chars = Array.from(input)
-  let out = ""
-  for (let i = 0; i < chars.length; i += 1) {
-    const ch = chars[i]
-    if (CONS[ch]) {
-      out += CONS[ch]
-      const next = chars[i + 1]
-      if (next === VIRAMA) {
-        i += 1
-        continue
-      }
-      if (next && MATRA[next]) {
-        out += MATRA[next]
-        i += 1
-        continue
-      }
-      out += "a"
-      continue
-    }
-    if (VOWEL[ch]) {
-      out += VOWEL[ch]
-      continue
-    }
-    if (MATRA[ch]) {
-      out += MATRA[ch]
-      continue
-    }
-    if (ch === "ं" || ch === "ँ") {
-      out += "n"
-      continue
-    }
-    if (ch === "ः") {
-      out += "h"
-      continue
-    }
-    if (DIGITS[ch]) {
-      out += DIGITS[ch]
-      continue
-    }
-    if (ch === "।") {
-      out += "."
-      continue
-    }
-    out += ch
-  }
-  return out.replace(/\s+/g, " ").trim()
 }
 
 function decodeEntities(value: string): string {
@@ -222,10 +145,6 @@ function hashId(value: string): string {
   return `auto_${(hash >>> 0).toString(36)}`
 }
 
-function toDisplayTitle(title: string): string {
-  return DEVANAGARI.test(title) ? transliterate(title) : title
-}
-
 function inferState(title: string): string {
   const t = title.toLowerCase()
   if (/\b(bihar|bpsc|bssc|bseb|bseab|patna|bihar board)\b/.test(t)) return "Bihar"
@@ -266,6 +185,7 @@ type RawJob = {
   url: string
   publishedAt: string
   category: CategoryKey
+  lang: "hi" | "en"
 }
 
 function parseFeed(xml: string, feed: FeedConfig): RawJob[] {
@@ -308,12 +228,13 @@ function parseFeed(xml: string, feed: FeedConfig): RawJob[] {
 
     items.push({
       id: hashId(`${link}|${title}`),
-      title: toDisplayTitle(title),
+      title,
       summary: summary ? truncate(summary, 180) : "",
       source,
       url: link,
       publishedAt: published.toISOString(),
       category: feed.category,
+      lang: detectLang(title),
     })
   }
 
@@ -357,6 +278,7 @@ function toPost(item: RawJob): Post {
     updatedAt: item.publishedAt,
     externalUrl: item.url,
     source: item.source,
+    lang: item.lang,
   }
 }
 
