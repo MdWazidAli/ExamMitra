@@ -3,7 +3,7 @@ import Link from "next/link"
 import { Search, SlidersHorizontal } from "lucide-react"
 
 import { filterEligible, searchPosts } from "@/lib/search"
-import { getSearchIndex } from "@/lib/store"
+import { getContentIndex } from "@/lib/content"
 import { PostCard } from "@/components/post-card"
 
 export const dynamic = "force-dynamic"
@@ -19,7 +19,7 @@ type Props = {
 export default async function SearchPage({ searchParams }: Props) {
   const { q = "", qual = "", age = "" } = await searchParams
   const ageNum = age && !Number.isNaN(Number(age)) ? Number(age) : undefined
-  const index = await getSearchIndex()
+  const index = await getContentIndex()
 
   let results = searchPosts(index, q)
   if (qual || ageNum !== undefined) {

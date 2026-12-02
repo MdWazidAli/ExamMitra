@@ -55,11 +55,16 @@ export type Post = {
   links: PostLink[]
   ageMin?: number
   ageMax?: number
+  externalUrl?: string
+  source?: string
   createdAt: string
   updatedAt: string
 }
 
-export type PostInput = Omit<Post, "id" | "createdAt" | "updatedAt"> & {
+export type PostInput = Omit<
+  Post,
+  "id" | "createdAt" | "updatedAt" | "externalUrl" | "source"
+> & {
   id?: string
 }
 
@@ -97,4 +102,6 @@ export type SearchItem = {
   lastDate?: string
   ageMin?: number
   ageMax?: number
+  externalUrl?: string
+  source?: string
 }

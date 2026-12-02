@@ -31,14 +31,18 @@ export function HeroSearch({ items }: { items: SearchItem[] }) {
     return () => document.removeEventListener("mousedown", onClick)
   }, [])
 
-  function go(slug: string) {
+  function go(item: SearchItem) {
     setOpen(false)
-    router.push(`/post/${slug}`)
+    if (item.externalUrl) {
+      window.open(item.externalUrl, "_blank", "noopener,noreferrer")
+      return
+    }
+    router.push(`/post/${item.slug}`)
   }
 
   function submit() {
     if (active >= 0 && suggestions[active]) {
-      go(suggestions[active].slug)
+      go(suggestions[active])
       return
     }
     const q = query.trim()
@@ -127,7 +131,7 @@ export function HeroSearch({ items }: { items: SearchItem[] }) {
                       <button
                         type="button"
                         onMouseEnter={() => setActive(i)}
-                        onClick={() => go(item.slug)}
+                        onClick={() => go(item)}
                         className={cn(
                           "flex w-full items-start gap-3 px-4 py-2.5 text-left transition-colors",
                           active === i ? "bg-brand-soft" : "hover:bg-muted/70"

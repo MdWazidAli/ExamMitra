@@ -4,7 +4,7 @@ import { notFound } from "next/navigation"
 import { ChevronRight, Home } from "lucide-react"
 
 import { CATEGORY_MAP, isCategoryKey } from "@/lib/categories"
-import { getPostsByCategory } from "@/lib/store"
+import { getCategoryContent } from "@/lib/content"
 import { CategoryIcon } from "@/components/category-icon"
 import { CategoryBrowser } from "@/components/category-browser"
 
@@ -27,7 +27,7 @@ export default async function CategoryPage({ params }: Props) {
   if (!isCategoryKey(category)) notFound()
 
   const config = CATEGORY_MAP[category]
-  const posts = await getPostsByCategory(category)
+  const posts = await getCategoryContent(category)
 
   return (
     <div>

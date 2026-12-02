@@ -129,20 +129,40 @@ export function EligibilityFinder({ items }: { items: SearchItem[] }) {
                   const category = CATEGORY_MAP[item.category]
                   return (
                     <li key={item.id}>
-                      <Link
-                        href={`/post/${item.slug}`}
-                        className="flex items-start justify-between gap-3 py-2 transition-colors hover:text-brand"
-                      >
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium">
-                            {item.title}
+                      {item.externalUrl ? (
+                        <a
+                          href={item.externalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer nofollow"
+                          className="flex items-start justify-between gap-3 py-2 transition-colors hover:text-brand"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-medium">
+                              {item.title}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {category.shortLabel} ·{" "}
+                              {item.source ?? item.organization}
+                            </span>
                           </span>
-                          <span className="text-xs text-muted-foreground">
-                            {category.shortLabel} · {item.organization}
+                          <PostBadges post={item} />
+                        </a>
+                      ) : (
+                        <Link
+                          href={`/post/${item.slug}`}
+                          className="flex items-start justify-between gap-3 py-2 transition-colors hover:text-brand"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-medium">
+                              {item.title}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {category.shortLabel} · {item.organization}
+                            </span>
                           </span>
-                        </span>
-                        <PostBadges post={item} />
-                      </Link>
+                          <PostBadges post={item} />
+                        </Link>
+                      )}
                     </li>
                   )
                 })}

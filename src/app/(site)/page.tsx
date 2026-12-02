@@ -3,7 +3,7 @@ import { Suspense } from "react"
 import { ArrowRight, CheckCircle2, ShieldCheck, Zap } from "lucide-react"
 
 import { CATEGORIES } from "@/lib/categories"
-import { getAllPosts, getSearchIndex } from "@/lib/store"
+import { getHomePosts, getContentIndex } from "@/lib/content"
 import { getSiteSettings } from "@/lib/settings"
 import { HeroSearch } from "@/components/hero-search"
 import { EligibilityFinder } from "@/components/eligibility-finder"
@@ -18,8 +18,8 @@ export const dynamic = "force-dynamic"
 
 export default async function HomePage() {
   const [posts, index, settings] = await Promise.all([
-    getAllPosts(),
-    getSearchIndex(),
+    getHomePosts(),
+    getContentIndex(),
     getSiteSettings(),
   ])
 

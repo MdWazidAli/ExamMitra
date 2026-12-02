@@ -56,14 +56,14 @@ export function PostCard({
   className?: string
 }) {
   const category = CATEGORY_MAP[post.category]
-  return (
-    <Link
-      href={`/post/${post.slug}`}
-      className={cn(
-        "group relative block rounded-xl border bg-card p-3.5 transition-all hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-md",
-        className
-      )}
-    >
+  const externalUrl = post.externalUrl
+  const cardClass = cn(
+    "group relative block rounded-xl border bg-card p-3.5 transition-all hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-md",
+    className
+  )
+
+  const body = (
+    <>
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           {showCategory && (
@@ -77,6 +77,11 @@ export function PostCard({
               {category.shortLabel}
             </span>
           )}
+          {externalUrl && (
+            <span className="inline-flex items-center rounded-md bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand">
+              Live
+            </span>
+          )}
           <PostBadges post={post} />
         </div>
         <ArrowUpRight className="size-4 shrink-0 text-muted-foreground/40 transition-colors group-hover:text-brand" />
@@ -87,7 +92,7 @@ export function PostCard({
       </h3>
 
       <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
-        {post.organization}
+        {post.source ?? post.organization}
       </p>
 
       <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
@@ -113,6 +118,25 @@ export function PostCard({
           ))}
         </div>
       )}
+    </>
+  )
+
+  if (externalUrl) {
+    return (
+      <a
+        href={externalUrl}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        className={cardClass}
+      >
+        {body}
+      </a>
+    )
+  }
+
+  return (
+    <Link href={`/post/${post.slug}`} className={cardClass}>
+      {body}
     </Link>
   )
 }
