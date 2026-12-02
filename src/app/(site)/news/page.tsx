@@ -4,20 +4,20 @@ import Link from "next/link"
 import { ChevronRight, Home, Newspaper } from "lucide-react"
 
 import { getNews } from "@/lib/news-feed"
-import { LiveBadge, NewsGridSkeleton } from "@/components/news-card"
+import { NewsGridSkeleton } from "@/components/news-card"
 import { NewsBrowser } from "@/components/news-browser"
 
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "Trending News — Hinglish",
+  title: "Trending News — हिंदी व English",
   description:
-    "Live Indian and global news in easy Hinglish — exams, politics, cricket, business, entertainment and tech. Auto-updated every 15 minutes.",
+    "भारत और दुनिया की ताज़ा खबरें हिंदी और English में — परीक्षा, राजनीति, क्रिकेट, बिज़नेस, मनोरंजन और टेक। हर 15 मिनट में ऑटो-अपडेट।",
 }
 
 async function NewsResults() {
-  const items = await getNews()
-  return <NewsBrowser items={items} />
+  const bundle = await getNews()
+  return <NewsBrowser bundle={bundle} />
 }
 
 export default function NewsPage() {
@@ -53,11 +53,10 @@ export default function NewsPage() {
                 <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
                   Trending &amp; Daily News
                 </h1>
-                <LiveBadge />
               </div>
               <p className="mt-1 max-w-2xl text-sm text-white/80">
-                Exams, politics, cricket, business aur filmy duniya ki latest
-                khabar — easy Hinglish mein, har 15 minute mein auto-update.
+                परीक्षा, राजनीति, क्रिकेट, बिज़नेस और मनोरंजन की ताज़ा खबरें —
+                हिंदी या English में चुनें। हर 15 मिनट में ऑटो-अपडेट।
               </p>
             </div>
           </div>

@@ -3,8 +3,8 @@
 import * as React from "react"
 import { Search, X } from "lucide-react"
 
-import type { NewsItem, NewsLang } from "@/lib/news-types"
-import { NEWS_CATEGORIES } from "@/lib/news-types"
+import type { NewsBundle, NewsCategory, NewsLang } from "@/lib/news-types"
+import { NEWS_CATEGORIES, categoryLabel } from "@/lib/news-types"
 import { cn } from "@/lib/utils"
 import {
   LanguageToggle,
@@ -13,22 +13,54 @@ import {
   NewsEmptyState,
 } from "@/components/news-card"
 
-type FilterKey = "all" | NewsItem["category"]
+type FilterKey = "all" | NewsCategory
 
 const PAGE_SIZE = 12
 
-const FILTERS: { key: FilterKey; label: string }[] = [
-  { key: "all", label: "All Trending" },
-  ...NEWS_CATEGORIES.filter((category) => category.key !== "top").map(
-    (category) => ({ key: category.key as FilterKey, label: category.label })
-  ),
-]
+const UI = {
+  hi: {
+    search: "खबरें खोजें…",
+    clear: "खोज साफ़ करें",
+    all: "सभी ट्रेंडिंग",
+    filterLabel: "श्रेणी के अनुसार खबरें फ़िल्टर करें",
+    showing: (shown: number, total: number) =>
+      `${total} में से ${shown} लाइव खबरें दिखाई जा रही हैं`,
+    loadMore: "और खबरें लोड करें",
+    end: "आज की सभी खबरें देख ली हैं।",
+  },
+  en: {
+    search: "Search news headlines…",
+    clear: "Clear search",
+    all: "All Trending",
+    filterLabel: "Filter news by category",
+    showing: (shown: number, total: number) =>
+      `Showing ${shown} of ${total} live updates`,
+    loadMore: "Load More News",
+    end: "You have reached the end of today's news.",
+  },
+}
 
-export function NewsBrowser({ items }: { items: NewsItem[] }) {
-  const [lang, setLang] = React.useState<NewsLang>("hinglish")
+export function NewsBrowser({ bundle }: { bundle: NewsBundle }) {
+  const [lang, setLang] = React.useState<NewsLang>("hi")
   const [active, setActive] = React.useState<FilterKey>("all")
   const [query, setQuery] = React.useState("")
   const [visible, setVisible] = React.useState(PAGE_SIZE)
+
+  const items = bundle[lang]
+  const copy = UI[lang]
+
+  const filters: { key: FilterKey; label: string }[] = React.useMemo(
+    () => [
+      { key: "all", label: copy.all },
+      ...NEWS_CATEGORIES.filter((category) => category.key !== "top").map(
+        (category) => ({
+          key: category.key as FilterKey,
+          label: categoryLabel(category.key, lang),
+        })
+      ),
+    ],
+    [copy.all, lang]
+  )
 
   const counts = React.useMemo(() => {
     const map: Record<FilterKey, number> = {
@@ -50,7 +82,7 @@ export function NewsBrowser({ items }: { items: NewsItem[] }) {
     return items.filter((item) => {
       if (active !== "all" && item.category !== active) return false
       if (!term) return true
-      return `${item.title} ${item.titleHinglish} ${item.summary} ${item.summaryHinglish} ${item.source}`
+      return `${item.title} ${item.summary} ${item.source}`
         .toLowerCase()
         .includes(term)
     })
@@ -58,7 +90,7 @@ export function NewsBrowser({ items }: { items: NewsItem[] }) {
 
   React.useEffect(() => {
     setVisible(PAGE_SIZE)
-  }, [active, query])
+  }, [active, query, lang])
 
   const shown = filtered.slice(0, visible)
   const hasMore = filtered.length > shown.length
@@ -73,15 +105,15 @@ export function NewsBrowser({ items }: { items: NewsItem[] }) {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               type="search"
-              placeholder="Search news headlines…"
-              aria-label="Search news headlines"
+              placeholder={copy.search}
+              aria-label={copy.search}
               className="h-10 w-full rounded-xl border bg-card pr-9 pl-9 text-sm outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/20"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                aria-label="Clear search"
+                aria-label={copy.clear}
                 className="absolute top-1/2 right-2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted"
               >
                 <X className="size-3.5" />
@@ -94,9 +126,9 @@ export function NewsBrowser({ items }: { items: NewsItem[] }) {
         <div
           className="no-scrollbar -mx-0.5 flex gap-2 overflow-x-auto px-0.5 pb-0.5"
           role="tablist"
-          aria-label="Filter news by category"
+          aria-label={copy.filterLabel}
         >
-          {FILTERS.map((filter) => {
+          {filters.map((filter) => {
             const selected = active === filter.key
             return (
               <button
@@ -128,19 +160,16 @@ export function NewsBrowser({ items }: { items: NewsItem[] }) {
       </div>
 
       <p className="mt-4 text-sm text-muted-foreground">
-        Showing{" "}
-        <span className="font-semibold text-foreground">{shown.length}</span> of{" "}
-        <span className="font-semibold text-foreground">{filtered.length}</span>{" "}
-        live {filtered.length === 1 ? "update" : "updates"}
+        {copy.showing(shown.length, filtered.length)}
       </p>
 
       {filtered.length === 0 ? (
-        <NewsEmptyState className="mt-4" />
+        <NewsEmptyState lang={lang} className="mt-4" />
       ) : (
         <>
           <div className={cn(NEWS_GRID_CLASS, "mt-4")}>
             {shown.map((item) => (
-              <NewsCard key={item.id} item={item} lang={lang} />
+              <NewsCard key={item.id} item={item} />
             ))}
           </div>
 
@@ -151,12 +180,10 @@ export function NewsBrowser({ items }: { items: NewsItem[] }) {
                 onClick={() => setVisible((count) => count + PAGE_SIZE)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand/90"
               >
-                Load More News
+                {copy.loadMore}
               </button>
             ) : (
-              <p className="text-xs text-muted-foreground">
-                You have reached the end of today&apos;s news.
-              </p>
+              <p className="text-xs text-muted-foreground">{copy.end}</p>
             )}
           </div>
         </>

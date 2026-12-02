@@ -1,17 +1,28 @@
 import { cache } from "react"
 
-import { toHinglish } from "./hinglish"
-import type { NewsCategory, NewsItem } from "./news-types"
+import type {
+  NewsBundle,
+  NewsCategory,
+  NewsItem,
+  NewsLang,
+} from "./news-types"
 
-export type { NewsCategory, NewsItem } from "./news-types"
-export { NEWS_CATEGORIES, isNewsCategory } from "./news-types"
+export type { NewsCategory, NewsItem, NewsLang, NewsBundle } from "./news-types"
+export {
+  NEWS_CATEGORIES,
+  isNewsCategory,
+  isNewsLang,
+  categoryLabel,
+} from "./news-types"
 
 const REVALIDATE_SECONDS = 900
 const FEED_TIMEOUT_MS = 6000
-const MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000
+const OG_TIMEOUT_MS = 2500
+const MAX_AGE_MS = 4 * 24 * 60 * 60 * 1000
 const FUTURE_SKEW_MS = 12 * 60 * 60 * 1000
-const MAX_PER_CATEGORY = 14
-const DEFAULT_LIMIT = 100
+const MAX_PER_CATEGORY = 10
+const OG_MAX_ITEMS = 64
+const OG_CONCURRENCY = 8
 
 const USER_AGENT =
   "Mozilla/5.0 (compatible; ExamMitraNewsBot/1.0; +https://examitra.in)"
@@ -19,7 +30,8 @@ const USER_AGENT =
 type FeedConfig = {
   url: string
   category: NewsCategory
-  source?: string
+  lang: NewsLang
+  source: string
 }
 
 const CATEGORY_QUERIES: Record<
@@ -63,7 +75,7 @@ const CATEGORY_QUERIES: Record<
   },
 }
 
-function googleNews(query: string, lang: "en" | "hi", when: string): string {
+function googleNews(query: string, lang: NewsLang, when: string): string {
   const params = new URLSearchParams({
     q: `${query} ${when}`,
     hl: lang === "hi" ? "hi" : "en-IN",
@@ -73,88 +85,77 @@ function googleNews(query: string, lang: "en" | "hi", when: string): string {
   return `https://news.google.com/rss/search?${params.toString()}`
 }
 
-const FEEDS: FeedConfig[] = (
-  Object.keys(CATEGORY_QUERIES) as NewsCategory[]
-).flatMap((category) => {
-  const query = CATEGORY_QUERIES[category]
-  return [
-    { url: googleNews(query.en, "en", query.when), category },
-    { url: googleNews(query.hi, "hi", query.when), category },
-  ]
-})
+function googleFeeds(lang: NewsLang): FeedConfig[] {
+  return (Object.keys(CATEGORY_QUERIES) as NewsCategory[]).map((category) => {
+    const query = CATEGORY_QUERIES[category]
+    return {
+      url: googleNews(
+        lang === "hi" ? query.hi : query.en,
+        lang,
+        query.when
+      ),
+      category,
+      lang,
+      source: "",
+    }
+  })
+}
 
-FEEDS.push(
-  {
-    url: "https://timesofindia.indiatimes.com/rssfeeds/913168846.cms",
-    category: "exam-jobs",
-    source: "Times of India",
-  },
-  {
-    url: "https://www.freejobalert.com/feed/",
-    category: "exam-jobs",
-    source: "FreeJobAlert",
-  },
-  {
-    url: "https://sarkariresult.com.cm/feed/",
-    category: "exam-jobs",
-    source: "Sarkari Result",
-  },
-  {
-    url: "https://www.hindustantimes.com/feeds/rss/education/rssfeed.xml",
-    category: "exam-jobs",
-    source: "Hindustan Times",
-  },
-  {
-    url: "https://www.thehindu.com/education/feeder/default.rss",
-    category: "exam-jobs",
-    source: "The Hindu",
-  },
-  {
-    url: "https://www.livemint.com/rss/education",
-    category: "finance",
-    source: "Mint",
-  },
-  {
-    url: "https://www.thehindu.com/news/national/feeder/default.rss",
-    category: "politics",
-    source: "The Hindu",
-  },
-  {
-    url: "https://www.livemint.com/rss/politics",
-    category: "politics",
-    source: "Mint",
-  },
-  {
-    url: "https://www.thehindu.com/sport/feeder/default.rss",
-    category: "sports",
-    source: "The Hindu",
-  },
-  {
-    url: "https://www.livemint.com/rss/sports",
-    category: "sports",
-    source: "Mint",
-  },
-  {
-    url: "https://www.thehindu.com/business/feeder/default.rss",
-    category: "finance",
-    source: "The Hindu",
-  },
-  {
-    url: "https://www.thehindu.com/entertainment/feeder/default.rss",
-    category: "entertainment",
-    source: "The Hindu",
-  },
-  {
-    url: "https://www.thehindu.com/sci-tech/feeder/default.rss",
-    category: "tech-world",
-    source: "The Hindu",
-  },
-  {
-    url: "https://www.livemint.com/rss/technology",
-    category: "tech-world",
-    source: "Mint",
-  }
-)
+const HINDI_FEEDS: FeedConfig[] = [
+  { url: "https://feeds.feedburner.com/ndtvkhabar-latest", category: "top", lang: "hi", source: "NDTV India" },
+  { url: "https://www.amarujala.com/rss/breaking-news.xml", category: "top", lang: "hi", source: "Amar Ujala" },
+  { url: "https://www.aajtak.in/rssfeeds/?id=home", category: "top", lang: "hi", source: "Aaj Tak" },
+
+  { url: "https://www.amarujala.com/rss/jobs.xml", category: "exam-jobs", lang: "hi", source: "Amar Ujala" },
+  { url: "https://www.amarujala.com/rss/education.xml", category: "exam-jobs", lang: "hi", source: "Amar Ujala" },
+  { url: "https://www.abplive.com/education/feed", category: "exam-jobs", lang: "hi", source: "ABP Live" },
+
+  { url: "https://www.amarujala.com/rss/india-news.xml", category: "politics", lang: "hi", source: "Amar Ujala" },
+  { url: "https://www.amarujala.com/rss/bihar.xml", category: "politics", lang: "hi", source: "Amar Ujala" },
+  { url: "https://www.abplive.com/india/feed", category: "politics", lang: "hi", source: "ABP Live" },
+
+  { url: "https://www.amarujala.com/rss/sports.xml", category: "sports", lang: "hi", source: "Amar Ujala" },
+  { url: "https://www.abplive.com/sports/feed", category: "sports", lang: "hi", source: "ABP Live" },
+
+  { url: "https://www.amarujala.com/rss/business.xml", category: "finance", lang: "hi", source: "Amar Ujala" },
+  { url: "https://www.abplive.com/business/feed", category: "finance", lang: "hi", source: "ABP Live" },
+
+  { url: "https://www.amarujala.com/rss/entertainment.xml", category: "entertainment", lang: "hi", source: "Amar Ujala" },
+  { url: "https://www.abplive.com/entertainment/feed", category: "entertainment", lang: "hi", source: "ABP Live" },
+
+  { url: "https://www.amarujala.com/rss/technology.xml", category: "tech-world", lang: "hi", source: "Amar Ujala" },
+  { url: "https://www.abplive.com/technology/feed", category: "tech-world", lang: "hi", source: "ABP Live" },
+]
+
+const ENGLISH_FEEDS: FeedConfig[] = [
+  { url: "https://www.livemint.com/rss/news", category: "top", lang: "en", source: "Mint" },
+  { url: "https://timesofindia.indiatimes.com/rssfeeds/913168846.cms", category: "top", lang: "en", source: "Times of India" },
+
+  { url: "https://timesofindia.indiatimes.com/rssfeeds/913168846.cms", category: "exam-jobs", lang: "en", source: "Times of India" },
+  { url: "https://www.hindustantimes.com/feeds/rss/education/rssfeed.xml", category: "exam-jobs", lang: "en", source: "Hindustan Times" },
+  { url: "https://www.freejobalert.com/feed/", category: "exam-jobs", lang: "en", source: "FreeJobAlert" },
+  { url: "https://sarkariresult.com.cm/feed/", category: "exam-jobs", lang: "en", source: "Sarkari Result" },
+
+  { url: "https://www.thehindu.com/news/national/feeder/default.rss", category: "politics", lang: "en", source: "The Hindu" },
+  { url: "https://www.livemint.com/rss/politics", category: "politics", lang: "en", source: "Mint" },
+
+  { url: "https://www.thehindu.com/sport/feeder/default.rss", category: "sports", lang: "en", source: "The Hindu" },
+  { url: "https://www.livemint.com/rss/sports", category: "sports", lang: "en", source: "Mint" },
+
+  { url: "https://www.thehindu.com/business/feeder/default.rss", category: "finance", lang: "en", source: "The Hindu" },
+  { url: "https://www.livemint.com/rss/markets", category: "finance", lang: "en", source: "Mint" },
+  { url: "https://www.livemint.com/rss/money", category: "finance", lang: "en", source: "Mint" },
+
+  { url: "https://www.thehindu.com/entertainment/feeder/default.rss", category: "entertainment", lang: "en", source: "The Hindu" },
+
+  { url: "https://www.thehindu.com/sci-tech/feeder/default.rss", category: "tech-world", lang: "en", source: "The Hindu" },
+  { url: "https://www.livemint.com/rss/technology", category: "tech-world", lang: "en", source: "Mint" },
+]
+
+const FEEDS: Record<NewsLang, FeedConfig[]> = {
+  hi: [...HINDI_FEEDS, ...googleFeeds("hi")],
+  en: [...ENGLISH_FEEDS, ...googleFeeds("en")],
+}
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: "&",
@@ -223,20 +224,52 @@ function extractLink(block: string): string {
   return attr ? decodeEntities(attr[1]).trim() : ""
 }
 
+const BAD_IMAGE = /(?:^data:|feedburner|doubleclick|google-analytics|pixel\.|1x1|spacer|blank\.(?:gif|png)|\.svg(?:$|\?))/i
+
+function normalizeImageUrl(raw: string): string {
+  let url = decodeEntities(raw).trim()
+  url = url.replace(/^\/\//, "https://")
+  if (!/^https?:\/\//i.test(url)) return ""
+  if (BAD_IMAGE.test(url)) return ""
+  return url
+}
+
 function extractImage(block: string): string {
+  const decoded = decodeEntities(block)
+  const haystacks = decoded === block ? [block] : [block, decoded]
+
   const patterns = [
     /<media:content\b[^>]*\burl=["']([^"']+)["']/i,
     /<media:thumbnail\b[^>]*\burl=["']([^"']+)["']/i,
     /<enclosure\b[^>]*\burl=["']([^"']+)["'][^>]*\btype=["']image[^"']*["']/i,
     /<enclosure\b[^>]*\btype=["']image[^"']*["'][^>]*\burl=["']([^"']+)["']/i,
+    /<enclosure\b[^>]*\burl=["']([^"']+)["']/i,
     /<img\b[^>]*\bsrc=["']([^"']+)["']/i,
   ]
-  for (const pattern of patterns) {
-    const match = block.match(pattern)
-    if (match) {
-      const url = decodeEntities(match[1]).trim()
-      if (/^https?:\/\//i.test(url)) return url
+
+  for (const haystack of haystacks) {
+    for (const pattern of patterns) {
+      const match = haystack.match(pattern)
+      if (!match) continue
+      const url = normalizeImageUrl(match[1])
+      if (url) return url
     }
+  }
+  return ""
+}
+
+const OG_PATTERNS = [
+  /<meta[^>]+(?:property|name)=["']og:image(?::url)?["'][^>]*content=["']([^"']+)["']/i,
+  /<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']og:image(?::url)?["']/i,
+  /<meta[^>]+(?:property|name)=["']twitter:image(?::src)?["'][^>]*content=["']([^"']+)["']/i,
+]
+
+function extractOgImage(html: string): string {
+  for (const pattern of OG_PATTERNS) {
+    const match = html.match(pattern)
+    if (!match) continue
+    const url = normalizeImageUrl(match[1])
+    if (url) return url
   }
   return ""
 }
@@ -248,11 +281,22 @@ function truncate(value: string, max: number): string {
   return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trim()}…`
 }
 
+const DEVANAGARI = /[\u0900-\u097F]/
+
+function isUsableSummary(summary: string, lang: NewsLang): boolean {
+  if (!summary) return false
+  if (!summary.includes(" ")) return false
+  if (/^[a-z0-9]+(?:-[a-z0-9]+){2,}$/i.test(summary)) return false
+  if (/^https?:\/\//i.test(summary)) return false
+  if (lang === "hi" && !DEVANAGARI.test(summary)) return false
+  return summary.split(/\s+/).length >= 4
+}
+
 function titleKey(title: string): string {
   return title
     .toLowerCase()
     .replace(/[^a-z0-9\u0900-\u097F]+/g, "")
-    .slice(0, 90)
+    .slice(0, 80)
 }
 
 function hashId(value: string): string {
@@ -263,16 +307,7 @@ function hashId(value: string): string {
   return `n_${(hash >>> 0).toString(36)}`
 }
 
-type RawItem = {
-  id: string
-  title: string
-  summary: string
-  source: string
-  url: string
-  image?: string
-  publishedAt: string
-  category: NewsCategory
-}
+type RawItem = NewsItem
 
 function parseFeed(xml: string, feed: FeedConfig): RawItem[] {
   const blocks = [...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map(
@@ -297,7 +332,8 @@ function parseFeed(xml: string, feed: FeedConfig): RawItem[] {
       extractTag(block, "pubDate") ||
       extractTag(block, "published") ||
       extractTag(block, "updated") ||
-      extractTag(block, "dc:date")
+      extractTag(block, "dc:date") ||
+      extractTag(block, "lastmod")
 
     if (!rawTitle || !link) continue
 
@@ -307,7 +343,7 @@ function parseFeed(xml: string, feed: FeedConfig): RawItem[] {
     const age = now - time
     if (age > MAX_AGE_MS || age < -FUTURE_SKEW_MS) continue
 
-    let source = cleanText(extractTag(block, "source")) || feed.source || ""
+    let source = cleanText(extractTag(block, "source")) || feed.source
     let title = cleanText(rawTitle)
 
     if (source && title.toLowerCase().endsWith(` - ${source.toLowerCase()}`)) {
@@ -319,7 +355,7 @@ function parseFeed(xml: string, feed: FeedConfig): RawItem[] {
         title = title.slice(0, suffix.index).trim()
       }
     }
-    if (!source) source = "News"
+    if (!source) source = feed.lang === "hi" ? "समाचार" : "News"
     if (!title) continue
 
     const rawSummary =
@@ -341,7 +377,9 @@ function parseFeed(xml: string, feed: FeedConfig): RawItem[] {
         .replace(/^[\s\-–—|:·]+/, "")
         .replace(/The post .+? appeared first on .+?\.?$/i, "")
         .trim()
-      if (summary.length < 20) summary = ""
+      if (summary.length < 20 || !isUsableSummary(summary, feed.lang)) {
+        summary = ""
+      }
     }
 
     items.push({
@@ -353,6 +391,7 @@ function parseFeed(xml: string, feed: FeedConfig): RawItem[] {
       image: extractImage(block) || undefined,
       publishedAt: published.toISOString(),
       category: feed.category,
+      lang: feed.lang,
     })
   }
 
@@ -376,8 +415,66 @@ async function fetchFeed(feed: FeedConfig): Promise<RawItem[]> {
   }
 }
 
-async function collect(): Promise<NewsItem[]> {
-  const results = await Promise.allSettled(FEEDS.map((feed) => fetchFeed(feed)))
+async function fetchOgImage(url: string): Promise<string> {
+  if (!/^https?:\/\//i.test(url) || /news\.google\.com/i.test(url)) return ""
+  try {
+    const response = await fetch(url, {
+      headers: {
+        "user-agent": USER_AGENT,
+        accept: "text/html,application/xhtml+xml",
+      },
+      redirect: "follow",
+      next: { revalidate: REVALIDATE_SECONDS },
+      signal: AbortSignal.timeout(OG_TIMEOUT_MS),
+    })
+    if (!response.ok) return ""
+    const contentType = response.headers.get("content-type") ?? ""
+    if (contentType && !contentType.includes("html")) return ""
+    const html = await response.text()
+    return extractOgImage(html)
+  } catch {
+    return ""
+  }
+}
+
+function isGoogleUrl(url: string): boolean {
+  return /news\.google\.com/i.test(url)
+}
+
+async function enrichImages(items: NewsItem[]): Promise<NewsItem[]> {
+  const targets = items
+    .filter((item) => !item.image && !isGoogleUrl(item.url))
+    .slice(0, OG_MAX_ITEMS)
+  if (targets.length === 0) return items
+
+  const found = new Map<string, string>()
+  let cursor = 0
+
+  async function worker() {
+    while (cursor < targets.length) {
+      const item = targets[cursor]
+      cursor += 1
+      const image = await fetchOgImage(item.url)
+      if (image) found.set(item.id, image)
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(OG_CONCURRENCY, targets.length) }).map(() =>
+      worker()
+    )
+  )
+
+  if (found.size === 0) return items
+  return items.map((item) =>
+    item.image ? item : { ...item, image: found.get(item.id) }
+  )
+}
+
+async function collect(lang: NewsLang): Promise<NewsItem[]> {
+  const results = await Promise.allSettled(
+    FEEDS[lang].map((feed) => fetchFeed(feed))
+  )
 
   const perCategory = new Map<NewsCategory, RawItem[]>()
   for (const result of results) {
@@ -395,17 +492,21 @@ async function collect(): Promise<NewsItem[]> {
   const byKey = new Map<string, RawItem>()
 
   for (const list of perCategory.values()) {
-    list.sort(newestFirst)
+    const direct = list
+      .filter((item) => !isGoogleUrl(item.url))
+      .sort(newestFirst)
+    const aggregated = list
+      .filter((item) => isGoogleUrl(item.url))
+      .sort(newestFirst)
+
     let kept = 0
-    for (const item of list) {
+    for (const item of [...direct, ...aggregated]) {
       if (kept >= MAX_PER_CATEGORY) break
       const key = titleKey(item.title)
       if (!key) continue
       const existing = byKey.get(key)
       if (existing) {
-        if (existing.category === "top" && item.category !== "top") {
-          byKey.set(key, item)
-        }
+        if (!existing.image && item.image) byKey.set(key, item)
         continue
       }
       byKey.set(key, item)
@@ -413,33 +514,22 @@ async function collect(): Promise<NewsItem[]> {
     }
   }
 
-  const items = [...byKey.values()].sort(newestFirst).slice(0, DEFAULT_LIMIT)
-
-  const hinglish = await toHinglish(
-    items.map((item) => ({
-      id: item.id,
-      title: item.title,
-      summary: item.summary,
-    }))
-  )
-
-  return items.map((item) => {
-    const translated = hinglish.get(item.id)
-    return {
-      ...item,
-      titleHinglish: translated?.title || item.title,
-      summaryHinglish: translated?.summary || item.summary,
-    }
-  })
+  const items = [...byKey.values()].sort(newestFirst)
+  return enrichImages(items)
 }
 
-export const getNews = cache(async (): Promise<NewsItem[]> => collect())
+export const getNews = cache(async (): Promise<NewsBundle> => {
+  const [hi, en] = await Promise.all([collect("hi"), collect("en")])
+  return { hi, en }
+})
 
 export async function getNewsFor(
+  lang: NewsLang,
   category: NewsCategory | "all",
   limit: number
 ): Promise<NewsItem[]> {
-  const items = await getNews()
+  const bundle = await getNews()
+  const items = bundle[lang]
   const filtered =
     category === "all"
       ? items

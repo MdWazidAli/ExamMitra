@@ -7,37 +7,41 @@ export type NewsCategory =
   | "entertainment"
   | "tech-world"
 
+export type NewsLang = "hi" | "en"
+
 export type NewsItem = {
   id: string
   title: string
-  titleHinglish: string
   summary: string
-  summaryHinglish: string
   source: string
   url: string
   image?: string
   publishedAt: string
   category: NewsCategory
+  lang: NewsLang
 }
 
-export type NewsLang = "hinglish" | "english"
+export type NewsBundle = {
+  hi: NewsItem[]
+  en: NewsItem[]
+}
 
 export const NEWS_CATEGORIES: {
   key: NewsCategory
   label: string
-  hinglishLabel: string
+  labelHi: string
 }[] = [
-  { key: "top", label: "All Trending", hinglishLabel: "Top Trending" },
-  { key: "exam-jobs", label: "Exam & Jobs", hinglishLabel: "Exam & Naukri" },
-  { key: "politics", label: "Politics", hinglishLabel: "Rajneeti" },
-  { key: "sports", label: "Cricket & Sports", hinglishLabel: "Cricket & Sports" },
-  { key: "finance", label: "Finance", hinglishLabel: "Paisa & Business" },
+  { key: "top", label: "All Trending", labelHi: "टॉप ट्रेंडिंग" },
+  { key: "exam-jobs", label: "Exam & Jobs", labelHi: "परीक्षा व नौकरी" },
+  { key: "politics", label: "Politics", labelHi: "राजनीति" },
+  { key: "sports", label: "Cricket & Sports", labelHi: "क्रिकेट व खेल" },
+  { key: "finance", label: "Finance", labelHi: "पैसा व बिज़नेस" },
   {
     key: "entertainment",
     label: "Entertainment & Celebs",
-    hinglishLabel: "Filmy & Celebs",
+    labelHi: "मनोरंजन व सेलेब्स",
   },
-  { key: "tech-world", label: "Tech & World", hinglishLabel: "Tech & Duniya" },
+  { key: "tech-world", label: "Tech & World", labelHi: "टेक व दुनिया" },
 ]
 
 export const NEWS_CATEGORY_LABEL: Record<NewsCategory, string> = {
@@ -48,6 +52,16 @@ export const NEWS_CATEGORY_LABEL: Record<NewsCategory, string> = {
   finance: "Finance",
   entertainment: "Entertainment",
   "tech-world": "Tech & World",
+}
+
+export const NEWS_CATEGORY_LABEL_HI: Record<NewsCategory, string> = {
+  top: "टॉप ट्रेंडिंग",
+  "exam-jobs": "परीक्षा व नौकरी",
+  politics: "राजनीति",
+  sports: "क्रिकेट व खेल",
+  finance: "पैसा व बिज़नेस",
+  entertainment: "मनोरंजन",
+  "tech-world": "टेक व दुनिया",
 }
 
 export const NEWS_CATEGORY_BADGE: Record<NewsCategory, string> = {
@@ -73,6 +87,19 @@ export const NEWS_CATEGORY_GRADIENT: Record<NewsCategory, string> = {
   "tech-world": "from-cyan-800 to-sky-500",
 }
 
+export function categoryLabel(
+  category: NewsCategory,
+  lang: NewsLang
+): string {
+  return lang === "hi"
+    ? NEWS_CATEGORY_LABEL_HI[category]
+    : NEWS_CATEGORY_LABEL[category]
+}
+
 export function isNewsCategory(value: string): value is NewsCategory {
   return NEWS_CATEGORIES.some((category) => category.key === value)
+}
+
+export function isNewsLang(value: string): value is NewsLang {
+  return value === "hi" || value === "en"
 }

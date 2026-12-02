@@ -4,7 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 
-import type { NewsItem, NewsLang } from "@/lib/news-types"
+import type { NewsBundle, NewsLang } from "@/lib/news-types"
 import {
   LanguageToggle,
   LiveBadge,
@@ -14,14 +14,29 @@ import {
 } from "@/components/news-card"
 
 export function NewsPreview({
-  items,
+  bundle,
   limit = 8,
 }: {
-  items: NewsItem[]
+  bundle: NewsBundle
   limit?: number
 }) {
-  const [lang, setLang] = React.useState<NewsLang>("hinglish")
-  const visible = items.slice(0, limit)
+  const [lang, setLang] = React.useState<NewsLang>("hi")
+  const visible = bundle[lang].slice(0, limit)
+
+  const copy =
+    lang === "hi"
+      ? {
+          title: "टॉप ट्रेंडिंग न्यूज़",
+          subtitle:
+            "ब्रेकिंग, परीक्षा, क्रिकेट, बिज़नेस और मनोरंजन की ताज़ा खबरें — हर 15 मिनट में ऑटो-अपडेट।",
+          viewAll: "सभी खबरें देखें",
+        }
+      : {
+          title: "Top Trending News",
+          subtitle:
+            "Breaking, exam, cricket, business and entertainment stories — auto-updated every 15 minutes.",
+          viewAll: "View All News",
+        }
 
   return (
     <div>
@@ -29,16 +44,12 @@ export function NewsPreview({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xl font-extrabold tracking-tight sm:text-2xl">
-              Top Trending News
+              {copy.title}
             </h2>
-            <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-bold text-brand">
-              Hinglish
-            </span>
-            <LiveBadge />
+            <LiveBadge lang={lang} />
           </div>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-            Breaking, exam, cricket, business aur filmy duniya ki latest khabar
-            — har 15 minute mein auto-update.
+            {copy.subtitle}
           </p>
         </div>
 
@@ -48,7 +59,7 @@ export function NewsPreview({
             href="/news"
             className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline"
           >
-            View All News
+            {copy.viewAll}
             <ArrowRight className="size-4" />
           </Link>
         </div>
@@ -56,11 +67,11 @@ export function NewsPreview({
 
       <div className="mt-5">
         {visible.length === 0 ? (
-          <NewsEmptyState />
+          <NewsEmptyState lang={lang} />
         ) : (
           <div className={NEWS_GRID_CLASS}>
             {visible.map((item) => (
-              <NewsCard key={item.id} item={item} lang={lang} />
+              <NewsCard key={item.id} item={item} />
             ))}
           </div>
         )}
@@ -71,7 +82,7 @@ export function NewsPreview({
           href="/news"
           className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-5 py-2.5 text-sm font-semibold text-brand transition-colors hover:bg-brand-soft"
         >
-          View All News
+          {copy.viewAll}
           <ArrowRight className="size-4" />
         </Link>
       </div>
